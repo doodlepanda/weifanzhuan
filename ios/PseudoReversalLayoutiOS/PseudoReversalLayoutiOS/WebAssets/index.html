@@ -1,0 +1,1552 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>胶卷缩略图排版</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #171717;
+      --paper: #f5f2ea;
+      --line: #d8d1c1;
+      --panel: #ffffff;
+      --accent: #0e7c86;
+      --accent-dark: #07545b;
+      --muted: #6b6458;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    aside {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    main {
+      min-width: 0;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.2;
+    }
+
+    .brand {
+      display: grid;
+      gap: 6px;
+    }
+
+    .brand-logo {
+      display: block;
+      width: min(100%, 178px);
+      height: auto;
+    }
+
+    .brand-title {
+      display: grid;
+      gap: 4px;
+    }
+
+    .brand-mark {
+      color: var(--accent-dark);
+      font-size: 13px;
+      font-weight: 760;
+      line-height: 1.35;
+    }
+
+    .group {
+      display: grid;
+      gap: 7px;
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .dropzone {
+      border: 1px dashed #bdb4a4;
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 88px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background: #fbfaf6;
+      cursor: pointer;
+      transition: border-color 150ms ease, background 150ms ease;
+    }
+
+    .dropzone:hover,
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: #eef9f8;
+    }
+
+    .dropzone strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+
+    .dropzone span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .two {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      min-height: 40px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: var(--accent);
+      color: #fff;
+      font: inherit;
+      font-weight: 720;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    button.secondary {
+      background: #fff;
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    button.secondary:hover {
+      background: #f4f1eb;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .photo-tools {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .photo-tools.wide {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .selection-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .selection-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .photo-list {
+      max-height: 280px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfaf6;
+    }
+
+    .photo-item {
+      display: grid;
+      grid-template-columns: 24px 22px 42px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 7px;
+      border-bottom: 1px solid #ece6d9;
+      background: #fbfaf6;
+      transition: background 120ms ease, opacity 120ms ease;
+    }
+
+    .photo-item.dragging {
+      opacity: 0.46;
+      background: #e8f6f5;
+    }
+
+    .drag-handle {
+      min-height: 28px;
+      width: 24px;
+      display: grid;
+      place-items: center;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: grab;
+      font-size: 17px;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .drag-handle:hover {
+      background: transparent;
+      color: var(--accent);
+    }
+
+    .photo-item:last-child {
+      border-bottom: 0;
+    }
+
+    .photo-item img {
+      width: 42px;
+      height: 30px;
+      object-fit: cover;
+      border-radius: 4px;
+      background: #eee;
+    }
+
+    .photo-name {
+      min-width: 0;
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .photo-name strong,
+    .photo-name span {
+      display: block;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .photo-name span {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .icon-row {
+      display: grid;
+      grid-template-columns: repeat(3, 28px);
+      gap: 4px;
+    }
+
+    .icon-button {
+      min-height: 28px;
+      width: 28px;
+      padding: 0;
+      border-radius: 5px;
+      border-color: var(--line);
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .icon-button:hover {
+      background: #f4f1eb;
+    }
+
+    .empty-list {
+      padding: 12px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .stage {
+      width: min(100%, 1180px);
+      display: grid;
+      gap: 12px;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      overflow: auto;
+      border: 1px solid var(--line);
+      background:
+        linear-gradient(45deg, #ddd 25%, transparent 25%),
+        linear-gradient(-45deg, #ddd 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #ddd 75%),
+        linear-gradient(-45deg, transparent 75%, #ddd 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+      border-radius: 8px;
+      box-shadow: 0 18px 55px rgba(37, 31, 20, 0.14);
+    }
+
+    .canvas-wrap.dragover {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+      background: #eef9f8;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      background: #111;
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @media (max-width: 850px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      main {
+        padding: 14px;
+      }
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 0;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+
+      aside,
+      .hint {
+        display: none;
+      }
+
+      .app,
+      main,
+      .stage,
+      .canvas-wrap {
+        display: block;
+        width: 297mm;
+        height: 210mm;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      canvas {
+        width: 297mm;
+        height: 210mm;
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand">
+        <img class="brand-logo" src="assets/fiona-logo.png" alt="Fiona">
+        <div class="brand-title">
+          <h1>胶卷缩略图排版</h1>
+          <div class="brand-mark">fiona工作室排版专用</div>
+        </div>
+      </div>
+
+      <label class="dropzone" id="dropzone">
+        <input id="fileInput" type="file" accept="image/*,.tif,.tiff,.bmp,.heic,.heif,.hif,.zip,.cbz,.livp" multiple>
+        <span>
+          <strong>选择或拖入照片</strong>
+          按当前胶卷规格自动限制张数
+        </span>
+      </label>
+
+      <div class="two">
+        <label class="group">
+          <span class="label">胶卷类型</span>
+          <select id="filmTypeInput">
+            <option value="120" selected>120 胶卷</option>
+            <option value="135">135 胶卷</option>
+          </select>
+        </label>
+        <label class="group" id="film120SpecGroup">
+          <span class="label">120规格</span>
+          <select id="film120SpecInput">
+            <option value="645" selected>645 / 4列4行</option>
+            <option value="66">66 / 4列3行</option>
+            <option value="67">67 / 4列3行</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="group">
+        <span class="label">照片顺序</span>
+        <div class="photo-tools">
+          <select id="sortModeInput" aria-label="排序方式">
+            <option value="name-asc">文件名 A-Z</option>
+            <option value="name-desc">文件名 Z-A</option>
+          </select>
+          <button class="secondary" id="sortNameBtn" type="button">应用排序</button>
+          <button class="secondary" id="deleteSelectedBtn" type="button">删除选中</button>
+        </div>
+        <label class="selection-row">
+          <input id="selectAllInput" type="checkbox">
+          <span id="selectionStatus">未选择照片</span>
+        </label>
+        <div class="photo-tools wide">
+          <button class="secondary" id="clearSelectionBtn" type="button">取消选择</button>
+          <button class="secondary" id="deleteAllBtn" type="button">删除全部</button>
+          <button class="secondary" id="reverseBtn" type="button">反转顺序</button>
+        </div>
+        <div class="photo-list" id="photoList">
+          <div class="empty-list">还没有导入照片</div>
+        </div>
+      </div>
+
+      <div class="two">
+        <label class="group">
+          <span class="label">每行张数</span>
+          <input id="colsInput" type="number" min="1" max="12" value="6">
+        </label>
+        <label class="group">
+          <span class="label">行数</span>
+          <input id="rowsInput" type="number" min="1" max="12" value="7">
+        </label>
+      </div>
+
+      <label class="group">
+        <span class="label">胶卷型号</span>
+        <select id="filmPresetInput">
+          <option value="kodak-e100">柯达 E100</option>
+          <option value="fuji-rdp3">富士 RDP III</option>
+          <option value="fuji-rvp50">富士 RVP 50</option>
+          <option value="custom">手动输入</option>
+        </select>
+      </label>
+
+      <label class="group">
+        <span class="label">边字内容</span>
+        <input id="filmTextInput" type="text" value="KODAK E100  EKTACHROME  100  135-36">
+      </label>
+
+      <label class="group">
+        <span class="label">序号</span>
+        <input id="rollNumberInput" type="text" value="001">
+      </label>
+
+      <label class="group">
+        <span class="label">间距 mm</span>
+        <input id="gapInput" type="range" min="0" max="8" step="0.5" value="3">
+      </label>
+
+      <label class="group">
+        <span class="label">胶卷画面</span>
+        <select id="aspectInput">
+          <option value="36:24">36 x 24mm</option>
+        </select>
+      </label>
+
+      <label class="group">
+        <span class="label">胶卷颜色</span>
+        <select id="filmStyleInput">
+          <option value="black">经典黑</option>
+          <option value="amber">暖棕</option>
+          <option value="ivory">反转片白边</option>
+        </select>
+      </label>
+
+      <label class="group">
+        <span class="label">导出格式</span>
+        <select id="exportFormatInput">
+          <option value="png">PNG sRGB</option>
+          <option value="jpg">JPG sRGB</option>
+        </select>
+      </label>
+
+      <div class="actions">
+        <button id="downloadBtn" type="button">导出文件</button>
+        <button class="secondary" id="clearBtn" type="button">清空</button>
+      </div>
+
+      <div class="status" id="status">已准备好 42 个画幅。</div>
+    </aside>
+
+    <main>
+      <div class="stage">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="filmCanvas" width="3508" height="2480"></canvas>
+        </div>
+        <div class="hint">A4 横向打印版，120 胶卷按实际毫米尺寸绘制；照片会居中裁切。</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("filmCanvas");
+    const ctx = canvas.getContext("2d", { colorSpace: "srgb" }) || canvas.getContext("2d");
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const canvasWrap = document.getElementById("canvasWrap");
+    const statusEl = document.getElementById("status");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const sortNameBtn = document.getElementById("sortNameBtn");
+    const sortModeInput = document.getElementById("sortModeInput");
+    const selectAllInput = document.getElementById("selectAllInput");
+    const selectionStatus = document.getElementById("selectionStatus");
+    const clearSelectionBtn = document.getElementById("clearSelectionBtn");
+    const deleteAllBtn = document.getElementById("deleteAllBtn");
+    const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
+    const reverseBtn = document.getElementById("reverseBtn");
+    const photoList = document.getElementById("photoList");
+    const filmTypeInput = document.getElementById("filmTypeInput");
+    const film120SpecInput = document.getElementById("film120SpecInput");
+    const film120SpecGroup = document.getElementById("film120SpecGroup");
+    const colsInput = document.getElementById("colsInput");
+    const rowsInput = document.getElementById("rowsInput");
+    const filmPresetInput = document.getElementById("filmPresetInput");
+    const filmTextInput = document.getElementById("filmTextInput");
+    const rollNumberInput = document.getElementById("rollNumberInput");
+    const gapInput = document.getElementById("gapInput");
+    const filmStyleInput = document.getElementById("filmStyleInput");
+    const aspectInput = document.getElementById("aspectInput");
+    const exportFormatInput = document.getElementById("exportFormatInput");
+
+    const photos = [];
+    let draggedPhotoIndex = null;
+    const collator = new Intl.Collator("zh-Hans-CN", { numeric: true, sensitivity: "base" });
+
+    const film120Specs = {
+      "645": { label: "120 645", cols: 4, rows: 4, frames: 16, imageWmm: 56, imageHmm: 42 },
+      "66": { label: "120 66", cols: 4, rows: 3, frames: 12, imageWmm: 56, imageHmm: 56 },
+      "67": { label: "120 67", cols: 4, rows: 3, frames: 12, imageWmm: 56, imageHmm: 67 }
+    };
+
+    const film120Print = {
+      frameWmm: 60,
+      sideBorderMm: 2,
+      topBottomBorderMm: 2,
+      gapPx: 1
+    };
+
+    const filmPresets = {
+      "kodak-e100": "KODAK E100  EKTACHROME  100  135-36",
+      "fuji-rdp3": "FUJICHROME PROVIA 100F  RDP III  135",
+      "fuji-rvp50": "FUJICHROME VELVIA 50  RVP 50  135"
+    };
+
+    const styles = {
+      black: {
+        film: "#10100f",
+        filmEdge: "#1f1d18",
+        text: "#f28c28",
+        textDim: "#b8641d",
+        frame: "#090909",
+        empty: "#2c2d29"
+      },
+      amber: {
+        film: "#3a2415",
+        filmEdge: "#51311c",
+        text: "#f28c28",
+        textDim: "#b8641d",
+        frame: "#20130c",
+        empty: "#5a3923"
+      },
+      ivory: {
+        film: "#e9dfc6",
+        filmEdge: "#d8cba9",
+        text: "#d97016",
+        textDim: "#9d5518",
+        frame: "#f7f1e2",
+        empty: "#cbbd9d"
+      }
+    };
+
+    const supportedImageExt = /\.(jpe?g|png|gif|webp|bmp|tiff?|hei[cf]|hif)$/i;
+    const supportedArchiveExt = /\.(zip|cbz|livp)$/i;
+
+    function isSupportedImageFile(file) {
+      return file.type.startsWith("image/") || supportedImageExt.test(file.name) || supportedArchiveExt.test(file.name);
+    }
+
+    function revokePhotoUrl(photo) {
+      if (photo && photo.url) URL.revokeObjectURL(photo.url);
+    }
+
+    async function getDesktopImageSource(file) {
+      if (!window.filmDesktop || !window.filmDesktop.readImageFile) return null;
+      const filePath = window.filmDesktop.getFilePath ? window.filmDesktop.getFilePath(file) : file.path;
+      if (!filePath) return null;
+      const extNeedsDesktop = /\.(bmp|tiff?|hei[cf]|hif)$/i.test(file.name);
+      if (!extNeedsDesktop) return null;
+      return window.filmDesktop.readImageFile(filePath);
+    }
+
+    async function getDesktopArchiveSources(file) {
+      if (!supportedArchiveExt.test(file.name)) return null;
+      if (!window.filmDesktop || !window.filmDesktop.readArchiveImages) return null;
+      const filePath = window.filmDesktop.getFilePath ? window.filmDesktop.getFilePath(file) : file.path;
+      if (!filePath) return null;
+      return window.filmDesktop.readArchiveImages(filePath);
+    }
+
+    async function getDesktopFolderSources(file) {
+      if (!window.filmDesktop || !window.filmDesktop.readFolderImages) return null;
+      const filePath = window.filmDesktop.getFilePath ? window.filmDesktop.getFilePath(file) : file.path;
+      if (!filePath) return null;
+      return window.filmDesktop.readFolderImages(filePath);
+    }
+
+    async function getImageSource(file) {
+      const desktopSource = await getDesktopImageSource(file);
+      if (desktopSource) return { src: desktopSource, url: null };
+      const url = URL.createObjectURL(file);
+      return { src: url, url };
+    }
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        getImageSource(file).then(({ src, url }) => {
+          const image = new Image();
+          image.onload = () => resolve({ image, name: file.name, url, preview: src, rotation: 0, selected: false });
+          image.onerror = () => {
+            if (url) URL.revokeObjectURL(url);
+            reject(new Error(`无法读取图片：${file.name}`));
+          };
+          image.src = src;
+        }).catch(reject);
+      });
+    }
+
+    function loadImageSource(source) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve({ image, name: source.name, url: source.url || null, preview: source.src, rotation: 0, selected: false });
+        image.onerror = () => reject(new Error(`无法读取图片：${source.name}`));
+        image.src = source.src;
+      });
+    }
+
+    async function addFiles(fileList) {
+      const files = Array.from(fileList);
+      if (!files.length) return;
+      const layout = getLayout();
+      const capacity = getCapacity(layout);
+      const remaining = Math.max(0, capacity - photos.length);
+      const candidates = [];
+      for (const file of files) {
+        if (candidates.length >= remaining) break;
+        try {
+          const folder = await getDesktopFolderSources(file);
+          if (folder && folder.images && folder.images.length) {
+            if (folder.serial) rollNumberInput.value = folder.serial;
+            folder.images.forEach((entry) => {
+              candidates.push({ name: entry.name, src: entry.dataUrl, url: null });
+            });
+            continue;
+          }
+        } catch (error) {
+          console.warn(error);
+        }
+        if (!isSupportedImageFile(file)) continue;
+        if (supportedArchiveExt.test(file.name)) {
+          try {
+            const archiveImages = await getDesktopArchiveSources(file);
+            if (archiveImages && archiveImages.length) {
+              archiveImages.forEach((entry) => {
+                candidates.push({ name: entry.name, src: entry.dataUrl, url: null });
+              });
+              continue;
+            }
+          } catch (error) {
+            console.warn(error);
+          }
+        }
+        candidates.push(file);
+      }
+      const selected = candidates.slice(0, remaining);
+      const loaded = [];
+      const failed = [];
+      for (const item of selected) {
+        try {
+          loaded.push(item instanceof File ? await loadImage(item) : await loadImageSource(item));
+        } catch (error) {
+          console.warn(error);
+          failed.push(item.name);
+        }
+      }
+      photos.push(...loaded);
+      render();
+      if (failed.length) {
+        statusEl.textContent = `有 ${failed.length} 张图片无法读取：${failed.slice(0, 3).join("、")}${failed.length > 3 ? "..." : ""}`;
+      }
+    }
+
+    function getLayout() {
+      const gapValue = parseFloat(gapInput.value);
+      return {
+        filmType: filmTypeInput.value,
+        film120Spec: film120SpecInput.value,
+        cols: clamp(parseInt(colsInput.value, 10) || 6, 1, 12),
+        rows: clamp(parseInt(rowsInput.value, 10) || 7, 1, 12),
+        gapMm: clamp(Number.isFinite(gapValue) ? gapValue : 3, 0, 8)
+      };
+    }
+
+    function getCapacity(layout = getLayout()) {
+      if (layout.filmType === "120") {
+        return film120Specs[layout.film120Spec].frames;
+      }
+      return layout.cols * Math.max(1, layout.rows - 1) + 5;
+    }
+
+    function movePhoto(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= photos.length) return;
+      const [photo] = photos.splice(index, 1);
+      photos.splice(target, 0, photo);
+      render();
+    }
+
+    function rotatePhoto(index, direction) {
+      if (!photos[index]) return;
+      photos[index].rotation = ((photos[index].rotation || 0) + direction + 360) % 360;
+      render();
+    }
+
+    function deletePhoto(index) {
+      const [photo] = photos.splice(index, 1);
+      revokePhotoUrl(photo);
+      render();
+    }
+
+    function deleteSelectedPhotos() {
+      for (let index = photos.length - 1; index >= 0; index -= 1) {
+        if (photos[index].selected) {
+          revokePhotoUrl(photos[index]);
+          photos.splice(index, 1);
+        }
+      }
+      render();
+    }
+
+    function deleteAllPhotos() {
+      photos.forEach(revokePhotoUrl);
+      photos.splice(0, photos.length);
+      fileInput.value = "";
+      render();
+    }
+
+    function setAllPhotosSelected(selected) {
+      photos.forEach((photo) => {
+        photo.selected = selected;
+      });
+      renderPhotoList();
+    }
+
+    function clearPhotoSelection() {
+      setAllPhotosSelected(false);
+    }
+
+    function sortPhotosByName() {
+      const direction = sortModeInput.value === "name-desc" ? -1 : 1;
+      photos.sort((a, b) => collator.compare(a.name, b.name) * direction);
+      render();
+    }
+
+    function reversePhotos() {
+      photos.reverse();
+      render();
+    }
+
+    function reorderPhoto(fromIndex, toIndex) {
+      if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+      if (fromIndex >= photos.length || toIndex >= photos.length) return;
+      const [photo] = photos.splice(fromIndex, 1);
+      photos.splice(toIndex, 0, photo);
+      render();
+    }
+
+    function renderPhotoList() {
+      if (!photos.length) {
+        photoList.innerHTML = '<div class="empty-list">还没有导入照片</div>';
+        deleteSelectedBtn.disabled = true;
+        sortNameBtn.disabled = true;
+        sortModeInput.disabled = true;
+        selectAllInput.checked = false;
+        selectAllInput.indeterminate = false;
+        selectAllInput.disabled = true;
+        clearSelectionBtn.disabled = true;
+        deleteAllBtn.disabled = true;
+        reverseBtn.disabled = true;
+        selectionStatus.textContent = "未选择照片";
+        return;
+      }
+
+      const layout = getLayout();
+      const horizontalCapacity = layout.cols * Math.max(1, layout.rows - 1);
+      const selectedCount = photos.filter((photo) => photo.selected).length;
+      deleteSelectedBtn.disabled = selectedCount === 0;
+      sortNameBtn.disabled = photos.length < 2;
+      sortModeInput.disabled = photos.length < 2;
+      reverseBtn.disabled = photos.length < 2;
+      deleteAllBtn.disabled = false;
+      clearSelectionBtn.disabled = selectedCount === 0;
+      selectAllInput.disabled = false;
+      selectAllInput.checked = selectedCount === photos.length;
+      selectAllInput.indeterminate = selectedCount > 0 && selectedCount < photos.length;
+      selectionStatus.textContent = selectedCount
+        ? `已选择 ${selectedCount} / ${photos.length} 张`
+        : `共 ${photos.length} 张，可拖拽调整顺序`;
+      photoList.innerHTML = photos.map((photo, index) => `
+        <div class="photo-item" data-index="${index}" draggable="true">
+          <button class="drag-handle" type="button" title="拖拽排序" aria-label="拖拽调整第 ${index + 1} 张">≡</button>
+          <input class="photo-select" type="checkbox" ${photo.selected ? "checked" : ""} aria-label="选择 ${index + 1}">
+          <img src="${photo.preview || photo.url}" alt="">
+          <div class="photo-name">
+            <strong>${index + 1}. ${escapeHtml(photo.name)}</strong>
+            <span>${getPhotoPositionLabel(index, layout, horizontalCapacity)}</span>
+          </div>
+          <div class="icon-row">
+            <button class="icon-button" type="button" data-action="rotate-left" title="左转90度">↺</button>
+            <button class="icon-button" type="button" data-action="rotate-right" title="右转90度">↻</button>
+            <button class="icon-button" type="button" data-action="up" title="上移" ${index === 0 ? "disabled" : ""}>↑</button>
+            <button class="icon-button" type="button" data-action="down" title="下移" ${index === photos.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="icon-button" type="button" data-action="delete" title="删除">×</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function getPhotoPositionLabel(index, layout = getLayout(), horizontalCapacity = null) {
+      if (layout.filmType === "120") {
+        const spec = film120Specs[layout.film120Spec];
+        return `${spec.label} 第 ${index + 1} 格`;
+      }
+      const threshold = horizontalCapacity ?? layout.cols * Math.max(1, layout.rows - 1);
+      return index < threshold ? "左侧横排" : "右侧竖排";
+    }
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function drawRoundedRect(x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    }
+
+    function drawCoverImage(image, x, y, width, height) {
+      const targetRatio = width / height;
+      const imageRatio = image.width / image.height;
+      let sx = 0;
+      let sy = 0;
+      let sw = image.width;
+      let sh = image.height;
+
+      if (imageRatio > targetRatio) {
+        sw = image.height * targetRatio;
+        sx = (image.width - sw) / 2;
+      } else {
+        sh = image.width / targetRatio;
+        sy = (image.height - sh) / 2;
+      }
+
+      ctx.drawImage(image, sx, sy, sw, sh, x, y, width, height);
+    }
+
+    function coverImage(image, x, y, width, height) {
+      drawCoverImage(image, x, y, width, height);
+    }
+
+    function getAutoRotationForTarget(photo, width, height, extraRotation) {
+      if (extraRotation) return 0;
+      const targetLandscape = width > height * 1.05;
+      const targetPortrait = height > width * 1.05;
+      if (!targetLandscape && !targetPortrait) return 0;
+
+      const manualRotation = ((photo.rotation || 0) + 360) % 360;
+      const quarterTurn = manualRotation === 90 || manualRotation === 270;
+      const imageW = quarterTurn ? photo.image.height : photo.image.width;
+      const imageH = quarterTurn ? photo.image.width : photo.image.height;
+      const imageLandscape = imageW > imageH * 1.05;
+      const imagePortrait = imageH > imageW * 1.05;
+
+      if (targetLandscape && imagePortrait) return 90;
+      if (targetPortrait && imageLandscape) return 90;
+      return 0;
+    }
+
+    function coverPhoto(photo, x, y, width, height, extraRotation = 0) {
+      const rotation = ((photo.rotation || 0) + extraRotation + getAutoRotationForTarget(photo, width, height, extraRotation) + 360) % 360;
+      if (rotation === 0) {
+        drawCoverImage(photo.image, x, y, width, height);
+        return;
+      }
+
+      const quarterTurn = rotation === 90 || rotation === 270;
+      const drawW = quarterTurn ? height : width;
+      const drawH = quarterTurn ? width : height;
+      ctx.save();
+      ctx.translate(x + width / 2, y + height / 2);
+      ctx.rotate(rotation * Math.PI / 180);
+      drawCoverImage(photo.image, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.restore();
+    }
+
+    function drawSprockets(rowX, rowY, rowW, rowH, edgeBand) {
+      const holeH = edgeBand * 0.5;
+      const holeW = edgeBand * 0.38;
+      const radius = 5;
+      const pitch = holeW * 1.9;
+      const inset = Math.max(4, edgeBand * 0.08);
+      const topY = rowY + edgeBand - holeH - inset;
+      const bottomY = rowY + rowH - edgeBand + inset;
+
+      ctx.fillStyle = "#ffffff";
+      for (let x = rowX + 16; x < rowX + rowW - 16; x += pitch) {
+        drawRoundedRect(x, topY, holeW, holeH, radius);
+        ctx.fill();
+        drawRoundedRect(x, bottomY, holeW, holeH, radius);
+        ctx.fill();
+      }
+    }
+
+    function drawVerticalSprockets(stripX, stripY, stripW, stripH, edgeBand) {
+      const holeW = edgeBand * 0.5;
+      const holeH = edgeBand * 0.38;
+      const radius = 5;
+      const pitch = holeH * 1.9;
+      const inset = Math.max(4, edgeBand * 0.08);
+      const leftX = stripX + edgeBand - holeW - inset;
+      const rightX = stripX + stripW - edgeBand + inset;
+
+      ctx.fillStyle = "#ffffff";
+      for (let y = stripY + 16; y < stripY + stripH - 16; y += pitch) {
+        drawRoundedRect(leftX, y, holeW, holeH, radius);
+        ctx.fill();
+        drawRoundedRect(rightX, y, holeW, holeH, radius);
+        ctx.fill();
+      }
+    }
+
+    function drawBarcode(x, y, colors) {
+      ctx.fillStyle = colors.text;
+      const bars = [2, 1, 1, 3, 1, 2, 1, 1, 3, 1, 2, 2, 1, 1, 3, 1, 2, 1];
+      let cursor = x;
+      for (const width of bars) {
+        ctx.fillRect(cursor, y, width * 3, 22);
+        cursor += width * 5 + 3;
+      }
+    }
+
+    function drawEdgeDetails(rowX, rowY, rowW, rowH, rowNumber, text, colors) {
+      const label = text.trim() || "KODAK PORTRA 400";
+      const y = rowY + rowH - edgeBandTextOffset(rowH);
+      ctx.textBaseline = "middle";
+      ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.fillStyle = colors.text;
+      ctx.fillText(`EA 30 4806 801${rowNumber}`, rowX + rowW * 0.25, y);
+      ctx.fillText(label, rowX + rowW * 0.62, y);
+      drawBarcode(rowX + rowW * 0.45, y - 12, colors);
+
+      ctx.fillStyle = colors.textDim || colors.text;
+      ctx.font = "700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      for (let x = rowX + 72; x < rowX + rowW - 120; x += 260) {
+        ctx.fillText("_", x, y);
+      }
+    }
+
+    function edgeBandTextOffset(rowH) {
+      return Math.max(14, rowH / 36);
+    }
+
+    function drawVerticalEdgeDetails(stripX, stripY, stripW, stripH, text, colors) {
+      const label = text.trim() || "KODAK PORTRA 400";
+      ctx.save();
+      ctx.translate(stripX + stripW - Math.max(14, stripW / 36), stripY + stripH * 0.68);
+      ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = colors.text;
+      ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${label}  EA 30 4806 8017`, 0, 0);
+      ctx.restore();
+    }
+
+    function draw120SideText(text, x, y, height, colors, reverse = false) {
+      const label = (text.trim() || "120 ROLL FILM").toUpperCase();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 8, y, 16, height);
+      ctx.clip();
+      ctx.translate(x, reverse ? y + height - 12 : y + 12);
+      ctx.rotate(reverse ? -Math.PI / 2 : Math.PI / 2);
+      ctx.fillStyle = colors.text;
+      ctx.font = "700 7px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.textBaseline = "middle";
+
+      let cursor = 0;
+      const repeated = `${label}  `;
+      while (cursor < height - 18) {
+        ctx.fillText(repeated, cursor, 0);
+        cursor += ctx.measureText(repeated).width + 22;
+      }
+      ctx.restore();
+    }
+
+    function getSerialFontSize() {
+      const pxPerMm = canvas.width / 297;
+      const targetWidth = 20 * pxPerMm;
+      ctx.save();
+      ctx.font = "800 100px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      const referenceWidth = Math.max(1, ctx.measureText("00000").width);
+      ctx.restore();
+      return Math.max(34, Math.min(90, 100 * targetWidth / referenceWidth));
+    }
+
+    function drawNumberArea(text, x, y, width, height, colors) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeStyle = colors.text;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, y + 2, width - 4, height - 4);
+
+      ctx.fillStyle = "#1f1f1f";
+      ctx.font = `800 ${getSerialFontSize()}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText((text.trim() || "001").slice(0, 18), x + width / 2, y + height / 2);
+      ctx.textAlign = "start";
+    }
+
+    function drawFrameNumber(number, x, y, width, height, colors) {
+      ctx.fillStyle = colors.text;
+      ctx.font = "700 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(String(number).padStart(2, "0"), x + width / 2, y + height + 10);
+      ctx.textAlign = "start";
+    }
+
+    function drawEmptySlot(x, y, width, height, colors, index = 0) {
+      ctx.fillStyle = "#fffdf4";
+      ctx.fillRect(x, y, width, height);
+
+      const warm = ctx.createLinearGradient(x, y, x + width, y + height);
+      warm.addColorStop(0, "rgba(255, 242, 190, 0.55)");
+      warm.addColorStop(0.46, "rgba(255, 255, 255, 0.08)");
+      warm.addColorStop(1, "rgba(255, 230, 162, 0.42)");
+      ctx.fillStyle = warm;
+      ctx.fillRect(x, y, width, height);
+
+      const leakX = index % 3 === 0 ? x + width * 0.12 : x + width * 0.9;
+      const leakY = index % 2 === 0 ? y + height * 0.2 : y + height * 0.86;
+      const leak = ctx.createRadialGradient(leakX, leakY, 0, leakX, leakY, Math.max(width, height) * 0.7);
+      leak.addColorStop(0, "rgba(255, 109, 54, 0.42)");
+      leak.addColorStop(0.28, "rgba(255, 182, 77, 0.28)");
+      leak.addColorStop(0.7, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = leak;
+      ctx.fillRect(x, y, width, height);
+
+      ctx.strokeStyle = "rgba(40, 36, 28, 0.18)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+    }
+
+    function drawBlankSlot(x, y, width, height) {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.16)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
+    }
+
+    function drawSerialLabel(text, x, y) {
+      const serial = (text.trim() || "001").slice(0, 18);
+      ctx.save();
+      ctx.font = `800 ${getSerialFontSize()}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#111111";
+      ctx.fillText(serial, x, y);
+      ctx.textAlign = "start";
+      ctx.restore();
+    }
+
+    function parseAspect() {
+      const [w, h] = aspectInput.value.split(":").map((part) => parseInt(part, 10));
+      return { w: w || 3, h: h || 2 };
+    }
+
+    let renderTimer = 0;
+
+    function scheduleRender(delay = 140) {
+      window.clearTimeout(renderTimer);
+      renderTimer = window.setTimeout(() => {
+        renderTimer = 0;
+        render();
+      }, delay);
+    }
+
+    function render() {
+      const layout = getLayout();
+      colsInput.value = layout.cols;
+      rowsInput.value = layout.rows;
+      gapInput.value = layout.gapMm;
+      film120SpecGroup.style.display = layout.filmType === "120" ? "grid" : "none";
+
+      if (layout.filmType === "120") {
+        render120(layout);
+      } else {
+        render135(layout);
+      }
+      renderPhotoList();
+    }
+
+    function render120(layout) {
+      canvas.width = 3508;
+      canvas.height = 2480;
+
+      const spec = film120Specs[layout.film120Spec];
+      const pxPerMm = canvas.width / 297;
+      const columnGap = 3;
+      const rowGap = layout.gapMm * pxPerMm;
+      const frameW = film120Print.frameWmm * pxPerMm;
+      const imageW = spec.imageWmm * pxPerMm;
+      const sideBorder = film120Print.sideBorderMm * pxPerMm;
+      const topBottomBorder = film120Print.topBottomBorderMm * pxPerMm;
+      const imageH = spec.imageHmm * pxPerMm;
+      const sheetW = frameW * spec.cols + columnGap * (spec.cols - 1);
+      const sheetH = imageH * spec.rows + rowGap * (spec.rows - 1) + topBottomBorder * 2;
+      const startX = Math.floor((canvas.width - sheetW) / 2);
+      const startY = Math.floor((canvas.height - sheetH) / 2);
+      const modelText = (filmTextInput.value.trim() || "FUJICHROME 120 REVERSAL FILM").toUpperCase();
+      const colors = styles[filmStyleInput.value] || styles.black;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = colors.frame;
+      ctx.fillRect(startX, startY, sheetW, sheetH);
+      drawSerialLabel(rollNumberInput.value, startX + frameW / 2, Math.max(28, startY - 52));
+      for (let col = 1; col < spec.cols; col += 1) {
+        const cutX = startX + col * frameW + (col - 1) * columnGap;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(cutX, startY, columnGap, sheetH);
+      }
+
+      for (let col = 0; col < spec.cols; col += 1) {
+        const frameX = startX + col * (frameW + columnGap);
+        ctx.fillStyle = colors.frame;
+        ctx.fillRect(frameX, startY, frameW, sheetH);
+
+        for (let row = 0; row < spec.rows; row += 1) {
+          const edgeY = startY + topBottomBorder + row * (imageH + rowGap);
+          const frameNumber = col * spec.rows + row + 1;
+          draw120SideText(`FRAME ${String(frameNumber).padStart(2, "0")}`, frameX + sideBorder * 0.5, edgeY, imageH, colors, false);
+          draw120SideText(modelText, frameX + frameW - sideBorder * 0.5, edgeY, imageH, colors, true);
+        }
+      }
+
+      for (let index = 0; index < spec.frames; index += 1) {
+        const col = index % spec.cols;
+        const row = Math.floor(index / spec.cols);
+        const frameX = startX + col * (frameW + columnGap);
+        const imageX = frameX + sideBorder;
+        const imageY = startY + topBottomBorder + row * (imageH + rowGap);
+
+        if (photos[index]) {
+          coverPhoto(photos[index], imageX, imageY, imageW, imageH);
+        } else {
+          drawBlankSlot(imageX, imageY, imageW, imageH);
+        }
+      }
+
+      statusEl.textContent = `${spec.label}：已放入 ${photos.length} 张照片，可用 ${spec.frames} 个画幅。A4 横向 ${spec.cols}列 x ${spec.rows}行；每列宽 60mm，画面 56 x ${spec.imageHmm}mm，左右/上下黑边各 2mm，行间黑色间距 ${layout.gapMm}mm，列间裁剪白线 3px。`;
+    }
+
+    function render135(layout) {
+      canvas.width = 3508;
+      canvas.height = 2480;
+
+      const colors = styles[filmStyleInput.value] || styles.black;
+      const pxPerMm = canvas.width / 297;
+      const endMargin = 2 * pxPerMm;
+      const pagePadding = 0;
+      const divider = layout.gapMm * pxPerMm;
+      const rowGap = 1;
+      const verticalGap = rowGap;
+      const horizontalRows = Math.max(1, layout.rows - 1);
+      const verticalPositions = 6;
+      const verticalFrames = verticalPositions - 1;
+      const filmStripH = Math.floor((canvas.height - pagePadding * 2 - rowGap * (horizontalRows - 1)) / horizontalRows);
+      const edgeBand = filmStripH / 6;
+      const slotH = filmStripH * 4 / 6;
+      const slotW = slotH * 36 / 24;
+      const verticalSlotW = slotH;
+      const verticalSlotH = slotW;
+      const verticalEdgeBand = verticalSlotW / 4;
+      const verticalStripW = verticalSlotW + verticalEdgeBand * 2;
+      const rowPhotoW = slotW * layout.cols + divider * (layout.cols - 1);
+      const rowFilmX = pagePadding;
+      const rowPhotoX = rowFilmX + endMargin;
+      const rowFilmW = rowPhotoW + endMargin * 2;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (let index = 0; index < layout.cols * horizontalRows; index += 1) {
+        const col = index % layout.cols;
+        const row = Math.floor(index / layout.cols);
+        const stripY = pagePadding + row * (filmStripH + rowGap);
+        const x = rowPhotoX + col * (slotW + divider);
+        const y = stripY + edgeBand;
+
+        if (col === 0) {
+          ctx.fillStyle = colors.film;
+          ctx.fillRect(rowFilmX, stripY, rowFilmW, filmStripH);
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(rowFilmX, stripY + edgeBand - 3, rowFilmW, 3);
+          ctx.fillRect(rowFilmX, stripY + edgeBand + slotH, rowFilmW, 3);
+          drawSprockets(rowFilmX, stripY, rowFilmW, filmStripH, edgeBand);
+          drawEdgeDetails(rowFilmX, stripY, rowFilmW, filmStripH, row + 1, filmTextInput.value, colors);
+        }
+
+        ctx.fillStyle = colors.frame;
+        ctx.fillRect(x - 5, y - 5, slotW + 10, slotH + 10);
+
+        if (photos[index]) {
+          coverPhoto(photos[index], x, y, slotW, slotH);
+        } else {
+          drawEmptySlot(x, y, slotW, slotH, colors, index);
+        }
+      }
+
+      const stripX = rowFilmX + rowFilmW + verticalGap;
+      const stripY = pagePadding;
+      const stripW = verticalStripW;
+      const stripH = canvas.height - pagePadding * 2;
+      const verticalPhotoH = verticalSlotH * verticalPositions + rowGap * (verticalPositions - 1);
+      const verticalPhotoX = stripX + verticalEdgeBand;
+      const verticalPhotoY = stripY + Math.floor((stripH - verticalPhotoH) / 2);
+      const verticalFilmY = verticalPhotoY;
+      const verticalFilmH = verticalPhotoH;
+
+      ctx.fillStyle = colors.film;
+      ctx.fillRect(stripX, verticalFilmY, stripW, verticalFilmH);
+      ctx.fillStyle = "rgba(255,255,255,0.06)";
+      ctx.fillRect(stripX + verticalEdgeBand - 3, verticalFilmY, 3, verticalFilmH);
+      ctx.fillRect(stripX + verticalEdgeBand + verticalSlotW, verticalFilmY, 3, verticalFilmH);
+      drawVerticalSprockets(stripX, verticalFilmY, stripW, verticalFilmH, verticalEdgeBand);
+      drawVerticalEdgeDetails(stripX, verticalFilmY, stripW, verticalFilmH, filmTextInput.value, colors);
+
+      drawNumberArea(rollNumberInput.value, verticalPhotoX, verticalPhotoY, verticalSlotW, verticalSlotH, colors);
+
+      for (let i = 0; i < verticalFrames; i += 1) {
+        const photoIndex = horizontalRows * layout.cols + i;
+        const slotPosition = verticalPositions - 1 - i;
+        const x = verticalPhotoX;
+        const y = verticalPhotoY + slotPosition * (verticalSlotH + rowGap);
+
+        ctx.fillStyle = colors.frame;
+        ctx.fillRect(x - 5, y - 5, verticalSlotW + 10, verticalSlotH + 10);
+
+        if (photos[photoIndex]) {
+          coverPhoto(photos[photoIndex], x, y, verticalSlotW, verticalSlotH, 90);
+        } else {
+          drawEmptySlot(x, y, verticalSlotW, verticalSlotH, colors, photoIndex);
+        }
+      }
+
+      const capacity = layout.cols * horizontalRows + verticalFrames;
+      const frameWmm = slotW / pxPerMm;
+      const frameHmm = slotH / pxPerMm;
+      statusEl.textContent = `已放入 ${photos.length} 张照片，可用 ${capacity} 个画幅，画面间距 ${layout.gapMm}mm。A4 宽高已固定，当前横条画面约 ${frameHmm.toFixed(1)} x ${frameWmm.toFixed(1)}mm。`;
+    }
+
+    fileInput.addEventListener("change", (event) => addFiles(event.target.files));
+
+    dropzone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+
+    dropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dropzone.classList.remove("dragover");
+      addFiles(event.dataTransfer.files);
+    });
+
+    canvasWrap.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      canvasWrap.classList.add("dragover");
+    });
+
+    canvasWrap.addEventListener("dragleave", () => canvasWrap.classList.remove("dragover"));
+
+    canvasWrap.addEventListener("drop", (event) => {
+      event.preventDefault();
+      canvasWrap.classList.remove("dragover");
+      addFiles(event.dataTransfer.files);
+    });
+
+    photoList.addEventListener("change", (event) => {
+      if (!event.target.classList.contains("photo-select")) return;
+      const item = event.target.closest(".photo-item");
+      const index = Number(item.dataset.index);
+      if (photos[index]) {
+        photos[index].selected = event.target.checked;
+      }
+      renderPhotoList();
+    });
+
+    photoList.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+      const item = button.closest(".photo-item");
+      const index = Number(item.dataset.index);
+      const action = button.dataset.action;
+      if (action === "up") movePhoto(index, -1);
+      if (action === "down") movePhoto(index, 1);
+      if (action === "rotate-left") rotatePhoto(index, -90);
+      if (action === "rotate-right") rotatePhoto(index, 90);
+      if (action === "delete") deletePhoto(index);
+    });
+
+    photoList.addEventListener("dragstart", (event) => {
+      const item = event.target.closest(".photo-item");
+      if (!item) return;
+      draggedPhotoIndex = Number(item.dataset.index);
+      item.classList.add("dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", String(draggedPhotoIndex));
+    });
+
+    photoList.addEventListener("dragover", (event) => {
+      const item = event.target.closest(".photo-item");
+      if (!item || draggedPhotoIndex === null) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+    });
+
+    photoList.addEventListener("drop", (event) => {
+      const item = event.target.closest(".photo-item");
+      if (!item || draggedPhotoIndex === null) return;
+      event.preventDefault();
+      reorderPhoto(draggedPhotoIndex, Number(item.dataset.index));
+      draggedPhotoIndex = null;
+    });
+
+    photoList.addEventListener("dragend", () => {
+      draggedPhotoIndex = null;
+      const draggingItem = photoList.querySelector(".dragging");
+      if (draggingItem) draggingItem.classList.remove("dragging");
+    });
+
+    sortNameBtn.addEventListener("click", sortPhotosByName);
+    deleteSelectedBtn.addEventListener("click", deleteSelectedPhotos);
+    deleteAllBtn.addEventListener("click", deleteAllPhotos);
+    clearSelectionBtn.addEventListener("click", clearPhotoSelection);
+    reverseBtn.addEventListener("click", reversePhotos);
+    selectAllInput.addEventListener("change", () => setAllPhotosSelected(selectAllInput.checked));
+
+    filmPresetInput.addEventListener("change", () => {
+      if (filmPresetInput.value !== "custom") {
+        filmTextInput.value = filmPresets[filmPresetInput.value];
+      }
+      render();
+    });
+
+    filmTextInput.addEventListener("input", () => {
+      filmPresetInput.value = "custom";
+      scheduleRender(180);
+    });
+
+    [filmTypeInput, film120SpecInput, colsInput, rowsInput, rollNumberInput, gapInput, filmStyleInput, aspectInput].forEach((input) => {
+      input.addEventListener("input", () => scheduleRender(140));
+      input.addEventListener("change", render);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      photos.forEach((photo) => URL.revokeObjectURL(photo.url));
+      photos.splice(0, photos.length);
+      fileInput.value = "";
+      render();
+    });
+
+    function canvasToBlob(type, quality) {
+      return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+    }
+
+    function crc32(bytes) {
+      let crc = -1;
+      for (const byte of bytes) {
+        crc ^= byte;
+        for (let i = 0; i < 8; i += 1) {
+          crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+        }
+      }
+      return (crc ^ -1) >>> 0;
+    }
+
+    function makePngChunk(type, data) {
+      const typeBytes = new TextEncoder().encode(type);
+      const chunk = new Uint8Array(12 + data.length);
+      const view = new DataView(chunk.buffer);
+      view.setUint32(0, data.length);
+      chunk.set(typeBytes, 4);
+      chunk.set(data, 8);
+      view.setUint32(8 + data.length, crc32(chunk.slice(4, 8 + data.length)));
+      return chunk;
+    }
+
+    function addPngPrintMetadata(buffer) {
+      const source = new Uint8Array(buffer);
+      const afterIhdr = 8 + 25;
+      const ppm = Math.round(300 / 0.0254);
+      const physData = new Uint8Array(9);
+      const physView = new DataView(physData.buffer);
+      physView.setUint32(0, ppm);
+      physView.setUint32(4, ppm);
+      physData[8] = 1;
+
+      const chunks = [
+        makePngChunk("sRGB", new Uint8Array([0])),
+        makePngChunk("pHYs", physData)
+      ];
+      const extraLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+      const result = new Uint8Array(source.length + extraLength);
+      result.set(source.slice(0, afterIhdr), 0);
+      let offset = afterIhdr;
+      for (const chunk of chunks) {
+        result.set(chunk, offset);
+        offset += chunk.length;
+      }
+      result.set(source.slice(afterIhdr), offset);
+      return new Blob([result], { type: "image/png" });
+    }
+
+    function downloadBlob(blob, filename) {
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(blob);
+      link.download = filename;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportFilename(extension) {
+      const now = new Date();
+      const date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+      ].join("");
+      const serial = (rollNumberInput.value.trim() || "001").replace(/[^a-zA-Z0-9_-]/g, "");
+      return `f${serial}${date}.${extension}`;
+    }
+
+    downloadBtn.addEventListener("click", async () => {
+      const format = exportFormatInput.value;
+      const mime = format === "jpg" ? "image/jpeg" : "image/png";
+      const extension = format === "jpg" ? "jpg" : "png";
+      const rawBlob = await canvasToBlob(mime, 0.94);
+      if (!rawBlob) return;
+      const blob = format === "png" ? addPngPrintMetadata(await rawBlob.arrayBuffer()) : rawBlob;
+      downloadBlob(blob, exportFilename(extension));
+    });
+
+    render();
+  </script>
+</body>
+</html>

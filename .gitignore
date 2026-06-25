@@ -1,0 +1,17 @@
+.DS_Store
+node_modules/
+.tools/
+build/
+dist/
+*.log
+
+# Xcode local state
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+DerivedData/
+
+# Generated release bundles are created locally by the package scripts.
+*.dmg
+*.zip
+*.exe
