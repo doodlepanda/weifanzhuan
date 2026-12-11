@@ -7,6 +7,10 @@ const UTIF = require("utif");
 
 const archiveExts = new Set([".zip", ".cbz", ".livp"]);
 const imageExts = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".hif"]);
+// 排版输出最大约 800 px/画面；1600 px 长边给打印留足余量，同时避免大图
+// 在 IPC / 渲染进程里堆积导致闪退。
+const previewMaxEdge = 1600;
+const generatedIndexPattern = /_(?:胶片索引图|胶片索引)_\d+\.(?:jpe?g|png)$/i;
 
 function decodeTiffToDataUrl(buffer) {
   const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
@@ -30,7 +34,7 @@ function decodeTiffToDataUrl(buffer) {
     height: ifd.height
   });
   if (image.isEmpty()) throw new Error("Decoded TIFF image is empty");
-  return image.toDataURL();
+  return imageToPreviewDataUrl(image);
 }
 
 async function decodeHeicToDataUrl(buffer) {
@@ -38,7 +42,69 @@ async function decodeHeicToDataUrl(buffer) {
     buffer,
     format: "PNG"
   });
+  const image = nativeImage.createFromBuffer(Buffer.from(pngBuffer));
+  if (!image.isEmpty()) return imageToPreviewDataUrl(image);
   return `data:image/png;base64,${Buffer.from(pngBuffer).toString("base64")}`;
+}
+
+function imageToPreviewDataUrl(image) {
+  if (!image || image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const maxEdge = Math.max(width, height);
+  let preview = image;
+  if (maxEdge > previewMaxEdge) {
+    const scale = previewMaxEdge / maxEdge;
+    preview = image.resize({
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)),
+      quality: "best"
+    });
+  }
+  return `data:image/jpeg;base64,${preview.toJPEG(92).toString("base64")}`;
+}
+
+async function getShellThumbnailDataUrl(filePath) {
+  if (process.platform !== "win32") return null;
+
+  try {
+    // 大尺寸 BMP/TIF 不要整文件读入再解码：直接让 Windows Shell 生成
+    // 缩略图，内存占用稳定，也不会把几十 MB 的原始数据塞进 IPC。
+    const thumbnail = await nativeImage.createThumbnailFromPath(path.resolve(filePath), {
+      width: previewMaxEdge,
+      height: previewMaxEdge
+    });
+    if (!thumbnail.isEmpty()) return imageToPreviewDataUrl(thumbnail);
+  } catch (error) {
+    console.warn(`Shell thumbnail failed for ${path.basename(filePath)}:`, error.message || error);
+  }
+
+  return null;
+}
+
+async function readImageFileToDataUrl(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  const thumbnail = await getShellThumbnailDataUrl(filePath);
+  if (thumbnail) return thumbnail;
+
+  if (ext === ".tif" || ext === ".tiff") {
+    const buffer = await fs.promises.readFile(filePath);
+    return decodeImageBufferToDataUrl(buffer, ext, path.basename(filePath));
+  }
+
+  if (ext === ".heic" || ext === ".heif" || ext === ".hif") {
+    const buffer = await fs.promises.readFile(filePath);
+    return decodeImageBufferToDataUrl(buffer, ext, path.basename(filePath));
+  }
+
+  const image = nativeImage.createFromPath(path.resolve(filePath));
+  if (!image.isEmpty()) return imageToPreviewDataUrl(image);
+
+  if (ext === ".bmp") {
+    throw new Error(`无法生成 BMP 预览：${path.basename(filePath)}`);
+  }
+
+  const buffer = await fs.promises.readFile(filePath);
+  return decodeImageBufferToDataUrl(buffer, ext, path.basename(filePath));
 }
 
 async function decodeImageBufferToDataUrl(buffer, ext, name = "image") {
@@ -59,7 +125,7 @@ async function decodeImageBufferToDataUrl(buffer, ext, name = "image") {
   }
 
   const image = nativeImage.createFromBuffer(buffer);
-  if (!image.isEmpty()) return image.toDataURL();
+  if (!image.isEmpty()) return imageToPreviewDataUrl(image);
 
   if (ext === ".bmp") {
     return `data:image/bmp;base64,${buffer.toString("base64")}`;
@@ -72,18 +138,20 @@ async function decodeImageBufferToDataUrl(buffer, ext, name = "image") {
   return `data:${mime};base64,${buffer.toString("base64")}`;
 }
 
-async function readArchiveImages(filePath) {
+async function readArchiveImages(filePath, maxImages = Infinity) {
   const buffer = await fs.promises.readFile(filePath);
   const zip = await JSZip.loadAsync(buffer);
+  const limit = Number.isFinite(maxImages) ? Math.max(0, Math.floor(maxImages)) : Infinity;
   const entries = Object.values(zip.files)
     .filter((entry) => !entry.dir && imageExts.has(path.extname(entry.name).toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true, sensitivity: "base" }));
+    .sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true, sensitivity: "base" }))
+    .slice(0, limit);
   const images = [];
 
   for (const entry of entries) {
     const ext = path.extname(entry.name).toLowerCase();
-    const entryBuffer = await entry.async("nodebuffer");
     try {
+      const entryBuffer = await entry.async("nodebuffer");
       images.push({
         name: entry.name.split(/[\\/]/).pop(),
         dataUrl: await decodeImageBufferToDataUrl(entryBuffer, ext, entry.name)
@@ -111,6 +179,8 @@ async function collectFolderFiles(dirPath) {
     if (entry.isDirectory()) {
       files.push(...await collectFolderFiles(entryPath));
     } else if (entry.isFile()) {
+      // 文件夹里可能已有上一次生成的胶片索引图，不要把它当作照片再导入。
+      if (generatedIndexPattern.test(entry.name)) continue;
       const ext = path.extname(entry.name).toLowerCase();
       if (imageExts.has(ext) || archiveExts.has(ext)) files.push(entryPath);
     }
@@ -119,22 +189,26 @@ async function collectFolderFiles(dirPath) {
   return files.sort((a, b) => a.localeCompare(b, "zh-Hans-CN", { numeric: true, sensitivity: "base" }));
 }
 
-async function readFolderImages(dirPath) {
+async function readFolderImages(dirPath, maxImages = Infinity) {
   const stat = await fs.promises.stat(dirPath);
   if (!stat.isDirectory()) return null;
 
+  const limit = Number.isFinite(maxImages) ? Math.max(0, Math.floor(maxImages)) : Infinity;
+  if (limit === 0) return { serial: extractFolderSerial(dirPath), images: [] };
+
   const images = [];
-  const files = await collectFolderFiles(dirPath);
+  const files = (await collectFolderFiles(dirPath)).slice(0, limit);
   for (const filePath of files) {
+    if (images.length >= limit) break;
     const ext = path.extname(filePath).toLowerCase();
     try {
       if (archiveExts.has(ext)) {
-        images.push(...await readArchiveImages(filePath));
+        images.push(...await readArchiveImages(filePath, limit - images.length));
       } else {
-        const buffer = await fs.promises.readFile(filePath);
+        // 逐张读取并降采样，避免整文件夹几十 MB 的原图全部堆在内存/IPC 里。
         images.push({
           name: path.basename(filePath),
-          dataUrl: await decodeImageBufferToDataUrl(buffer, ext, path.basename(filePath))
+          dataUrl: await readImageFileToDataUrl(filePath)
         });
       }
     } catch (error) {
@@ -170,37 +244,17 @@ function createWindow() {
 }
 
 ipcMain.handle("read-image-file", async (_event, filePath) => {
-  const ext = path.extname(filePath).toLowerCase();
-
-  if (ext === ".tif" || ext === ".tiff" || ext === ".heic" || ext === ".heif" || ext === ".hif") {
-    const buffer = await fs.promises.readFile(filePath);
-    return decodeImageBufferToDataUrl(buffer, ext, path.basename(filePath));
-  }
-
-  const image = nativeImage.createFromPath(filePath);
-  if (!image.isEmpty()) return image.toDataURL();
-
-  if (ext === ".tif" || ext === ".tiff" || ext === ".bmp") {
-    const thumbnail = await nativeImage.createThumbnailFromPath(filePath, { width: 8192, height: 8192 });
-    if (!thumbnail.isEmpty()) return thumbnail.toDataURL();
-  }
-
-  if (ext === ".bmp") {
-    const buffer = await fs.promises.readFile(filePath);
-    return `data:image/bmp;base64,${buffer.toString("base64")}`;
-  }
-
-  throw new Error(`Unsupported image file: ${path.basename(filePath)}`);
+  return readImageFileToDataUrl(filePath);
 });
 
-ipcMain.handle("read-archive-images", async (_event, filePath) => {
+ipcMain.handle("read-archive-images", async (_event, filePath, maxImages) => {
   const ext = path.extname(filePath).toLowerCase();
   if (!archiveExts.has(ext)) return [];
-  return readArchiveImages(filePath);
+  return readArchiveImages(filePath, maxImages);
 });
 
-ipcMain.handle("read-folder-images", async (_event, filePath) => {
-  return readFolderImages(filePath);
+ipcMain.handle("read-folder-images", async (_event, filePath, maxImages) => {
+  return readFolderImages(filePath, maxImages);
 });
 
 app.whenReady().then(createWindow);

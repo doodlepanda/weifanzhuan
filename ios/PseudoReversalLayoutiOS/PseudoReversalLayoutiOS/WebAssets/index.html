@@ -1031,6 +1031,16 @@
 
     function drawEdgeDetails(rowX, rowY, rowW, rowH, rowNumber, text, colors) {
       const label = text.trim() || "KODAK PORTRA 400";
+      const brandFontSize = Math.max(8, Math.min(15, rowH * 0.036));
+      const brandY = rowY + Math.max(5, brandFontSize * 0.62);
+      ctx.save();
+      ctx.fillStyle = "#f5c542";
+      ctx.font = `700 ${brandFontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("FIONA STUDIO", rowX + rowW * 0.25, brandY);
+      ctx.fillText("FIONA STUDIO", rowX + rowW * 0.75, brandY);
+      ctx.restore();
       const y = rowY + rowH - edgeBandTextOffset(rowH);
       ctx.textBaseline = "middle";
       ctx.font = "700 16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -1117,29 +1127,8 @@
       ctx.textAlign = "start";
     }
 
-    function drawEmptySlot(x, y, width, height, colors, index = 0) {
-      ctx.fillStyle = "#fffdf4";
-      ctx.fillRect(x, y, width, height);
-
-      const warm = ctx.createLinearGradient(x, y, x + width, y + height);
-      warm.addColorStop(0, "rgba(255, 242, 190, 0.55)");
-      warm.addColorStop(0.46, "rgba(255, 255, 255, 0.08)");
-      warm.addColorStop(1, "rgba(255, 230, 162, 0.42)");
-      ctx.fillStyle = warm;
-      ctx.fillRect(x, y, width, height);
-
-      const leakX = index % 3 === 0 ? x + width * 0.12 : x + width * 0.9;
-      const leakY = index % 2 === 0 ? y + height * 0.2 : y + height * 0.86;
-      const leak = ctx.createRadialGradient(leakX, leakY, 0, leakX, leakY, Math.max(width, height) * 0.7);
-      leak.addColorStop(0, "rgba(255, 109, 54, 0.42)");
-      leak.addColorStop(0.28, "rgba(255, 182, 77, 0.28)");
-      leak.addColorStop(0.7, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = leak;
-      ctx.fillRect(x, y, width, height);
-
-      ctx.strokeStyle = "rgba(40, 36, 28, 0.18)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+    function drawEmptySlot(x, y, width, height) {
+      drawBlankSlot(x, y, width, height);
     }
 
     function drawBlankSlot(x, y, width, height) {

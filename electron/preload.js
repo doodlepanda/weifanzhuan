@@ -7,10 +7,10 @@ contextBridge.exposeInMainWorld("filmDesktop", {
   readImageFile(filePath) {
     return ipcRenderer.invoke("read-image-file", filePath);
   },
-  readArchiveImages(filePath) {
-    return ipcRenderer.invoke("read-archive-images", filePath);
+  readArchiveImages(filePath, maxImages) {
+    return ipcRenderer.invoke("read-archive-images", filePath, maxImages);
   },
-  readFolderImages(filePath) {
-    return ipcRenderer.invoke("read-folder-images", filePath);
+  readFolderImages(filePath, maxImages) {
+    return ipcRenderer.invoke("read-folder-images", filePath, maxImages);
   }
 });
