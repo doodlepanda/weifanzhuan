@@ -12,5 +12,17 @@ contextBridge.exposeInMainWorld("filmDesktop", {
   },
   readFolderImages(filePath, maxImages) {
     return ipcRenderer.invoke("read-folder-images", filePath, maxImages);
+  },
+  getExportFolder() {
+    return ipcRenderer.invoke("get-export-folder");
+  },
+  chooseExportFolder() {
+    return ipcRenderer.invoke("choose-export-folder");
+  },
+  openExportFolder() {
+    return ipcRenderer.invoke("open-export-folder");
+  },
+  saveExportFile(filename, arrayBuffer) {
+    return ipcRenderer.invoke("save-export-file", filename, arrayBuffer);
   }
 });

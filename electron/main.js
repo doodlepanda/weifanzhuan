@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, nativeImage } = require("electron");
+const { app, BrowserWindow, ipcMain, nativeImage, dialog, shell } = require("electron");
 const fs = require("fs");
 const path = require("path");
 const heicConvert = require("heic-convert");
@@ -11,6 +11,43 @@ const imageExts = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".t
 // 在 IPC / 渲染进程里堆积导致闪退。
 const previewMaxEdge = 1600;
 const generatedIndexPattern = /_(?:胶片索引图|胶片索引)_\d+\.(?:jpe?g|png)$/i;
+let currentExportFolder = null;
+let exportSettingsPath = null;
+
+function getDefaultExportFolder() {
+  return app.getPath("downloads");
+}
+
+function getCurrentExportFolder() {
+  return currentExportFolder || getDefaultExportFolder();
+}
+
+async function loadExportFolder() {
+  exportSettingsPath = path.join(app.getPath("userData"), "export-folder.json");
+  try {
+    const settings = JSON.parse(await fs.promises.readFile(exportSettingsPath, "utf8"));
+    if (typeof settings.folder === "string" && settings.folder.trim()) {
+      currentExportFolder = settings.folder.trim();
+      return;
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") console.warn("读取导出文件夹设置失败:", error);
+  }
+  currentExportFolder = getDefaultExportFolder();
+}
+
+async function persistExportFolder(folder) {
+  currentExportFolder = folder;
+  if (!exportSettingsPath) {
+    exportSettingsPath = path.join(app.getPath("userData"), "export-folder.json");
+  }
+  try {
+    await fs.promises.mkdir(path.dirname(exportSettingsPath), { recursive: true });
+    await fs.promises.writeFile(exportSettingsPath, JSON.stringify({ folder }, null, 2), "utf8");
+  } catch (error) {
+    console.warn("保存导出文件夹设置失败:", error);
+  }
+}
 
 function decodeTiffToDataUrl(buffer) {
   const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
@@ -257,7 +294,62 @@ ipcMain.handle("read-folder-images", async (_event, filePath, maxImages) => {
   return readFolderImages(filePath, maxImages);
 });
 
-app.whenReady().then(createWindow);
+ipcMain.handle("get-export-folder", async () => {
+  return getCurrentExportFolder();
+});
+
+ipcMain.handle("choose-export-folder", async (event) => {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const result = await dialog.showOpenDialog(owner, {
+    title: "选择导出文件夹",
+    defaultPath: getCurrentExportFolder(),
+    properties: ["openDirectory", "createDirectory"]
+  });
+  if (!result.canceled && result.filePaths && result.filePaths[0]) {
+    await persistExportFolder(result.filePaths[0]);
+  }
+  return getCurrentExportFolder();
+});
+
+ipcMain.handle("open-export-folder", async () => {
+  const folder = getCurrentExportFolder();
+  try {
+    await fs.promises.mkdir(folder, { recursive: true });
+  } catch (error) {
+    console.warn("创建导出文件夹失败:", error);
+  }
+  return shell.openPath(folder);
+});
+
+ipcMain.handle("save-export-file", async (event, filename, arrayBuffer) => {
+  const folder = getCurrentExportFolder();
+  const safeName = path.basename(String(filename || "export.png"));
+  const targetPath = path.join(folder, safeName);
+  await fs.promises.mkdir(folder, { recursive: true });
+
+  if (fs.existsSync(targetPath)) {
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    const result = await dialog.showMessageBox(owner, {
+      type: "warning",
+      buttons: ["覆盖", "取消"],
+      defaultId: 1,
+      cancelId: 1,
+      title: "文件已存在",
+      message: "文件已存在，是否覆盖？",
+      detail: targetPath,
+      noLink: true
+    });
+    if (result.response !== 0) return { canceled: true, path: targetPath };
+  }
+
+  await fs.promises.writeFile(targetPath, Buffer.from(arrayBuffer));
+  return { canceled: false, path: targetPath };
+});
+
+app.whenReady().then(async () => {
+  await loadExportFolder();
+  createWindow();
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

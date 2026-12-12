@@ -328,6 +328,29 @@
       gap: 12px;
     }
 
+    .export-path-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .export-path {
+      min-width: 0;
+      flex: 1 1 280px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .export-path-actions {
+      display: flex;
+      gap: 8px;
+    }
+
     .canvas-wrap {
       width: 100%;
       overflow: auto;
@@ -546,6 +569,13 @@
 
     <main>
       <div class="stage">
+        <div class="export-path-bar">
+          <div class="export-path" id="exportPathStatus">当前保存路径：下载文件夹</div>
+          <div class="export-path-actions">
+            <button class="secondary" id="chooseExportFolderBtn" type="button">选择路径</button>
+            <button class="secondary" id="openExportFolderBtn" type="button">打开文件夹</button>
+          </div>
+        </div>
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="filmCanvas" width="3508" height="2480"></canvas>
         </div>
@@ -563,6 +593,9 @@
     const statusEl = document.getElementById("status");
     const downloadBtn = document.getElementById("downloadBtn");
     const clearBtn = document.getElementById("clearBtn");
+    const chooseExportFolderBtn = document.getElementById("chooseExportFolderBtn");
+    const openExportFolderBtn = document.getElementById("openExportFolderBtn");
+    const exportPathStatus = document.getElementById("exportPathStatus");
     const sortNameBtn = document.getElementById("sortNameBtn");
     const sortModeInput = document.getElementById("sortModeInput");
     const selectAllInput = document.getElementById("selectAllInput");
@@ -1511,6 +1544,42 @@
       return `f${serial}${date}.${extension}`;
     }
 
+    function updateExportPathStatus(folder) {
+      if (!exportPathStatus) return;
+      const label = folder || "下载文件夹";
+      exportPathStatus.textContent = `当前保存路径：${label}`;
+      exportPathStatus.title = label;
+    }
+
+    async function refreshExportFolder() {
+      if (!window.filmDesktop || !window.filmDesktop.getExportFolder) return;
+      try {
+        updateExportPathStatus(await window.filmDesktop.getExportFolder());
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+
+    chooseExportFolderBtn.addEventListener("click", async () => {
+      if (!window.filmDesktop || !window.filmDesktop.chooseExportFolder) return;
+      try {
+        updateExportPathStatus(await window.filmDesktop.chooseExportFolder());
+      } catch (error) {
+        console.warn(error);
+        statusEl.textContent = "选择导出路径失败";
+      }
+    });
+
+    openExportFolderBtn.addEventListener("click", async () => {
+      if (!window.filmDesktop || !window.filmDesktop.openExportFolder) return;
+      try {
+        await window.filmDesktop.openExportFolder();
+      } catch (error) {
+        console.warn(error);
+        statusEl.textContent = "打开导出文件夹失败";
+      }
+    });
+
     downloadBtn.addEventListener("click", async () => {
       const format = exportFormatInput.value;
       const mime = format === "jpg" ? "image/jpeg" : "image/png";
@@ -1518,9 +1587,25 @@
       const rawBlob = await canvasToBlob(mime, 0.94);
       if (!rawBlob) return;
       const blob = format === "png" ? addPngPrintMetadata(await rawBlob.arrayBuffer()) : rawBlob;
-      downloadBlob(blob, exportFilename(extension));
+      const filename = exportFilename(extension);
+      try {
+        if (window.filmDesktop && window.filmDesktop.saveExportFile) {
+          const result = await window.filmDesktop.saveExportFile(filename, await blob.arrayBuffer());
+          if (result && result.canceled) {
+            statusEl.textContent = `已取消导出：${filename}`;
+            return;
+          }
+          statusEl.textContent = `已导出文件：${filename}`;
+        } else {
+          downloadBlob(blob, filename);
+        }
+      } catch (error) {
+        console.error(error);
+        statusEl.textContent = `导出失败：${error.message || error}`;
+      }
     });
 
+    refreshExportFolder();
     render();
   </script>
 </body>
